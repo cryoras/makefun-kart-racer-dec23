@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kawah Kart — Volcanic Night-Market Grand Prix</title>
+<style>
+  :root{
+    --ink:#0a0e0c; --paper:#f4efe2; --signal:#00e676; --amber:#ffb340;
+    --lava:#ff5a26; --teal:#2ee6c8; --panel:rgba(10,14,12,.78); --line:rgba(244,239,226,.28);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);
+    font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--paper)}
+  #scene{position:fixed;inset:0;display:block}
+  .hud{position:fixed;z-index:5;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.75)}
+  #hud-tl{top:18px;left:22px}
+  #hud-tl .lap{font-size:34px;font-weight:700;letter-spacing:.04em;line-height:1}
+  #hud-tl .lap b{color:var(--signal)}
+  #hud-tl .time{margin-top:6px;font-size:15px;color:var(--amber)}
+  #hud-tl .best{font-size:12px;opacity:.75}
+  #hud-tr{top:14px;right:24px;text-align:right}
+  #hud-tr .pos{font-size:58px;font-weight:700;line-height:.95}
+  #hud-tr .pos small{font-size:24px;opacity:.65}
+  #hud-tr .gap{font-size:13px;color:var(--teal)}
+  #hud-speed{right:26px;bottom:20px;text-align:right}
+  #hud-speed .n{font-size:52px;font-weight:700;line-height:1}
+  #hud-speed .u{font-size:13px;letter-spacing:.25em;color:var(--amber)}
+  #hud-speed .bar{width:190px;height:6px;background:rgba(244,239,226,.18);margin:8px 0 0 auto}
+  #hud-speed .bar i{display:block;height:100%;width:0;background:var(--signal)}
+  #hud-item{left:22px;bottom:20px;display:flex;align-items:center;gap:14px}
+  #minimap{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  #item-slot{width:136px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  #item-slot .k{font-size:10px;letter-spacing:.16em;white-space:nowrap;color:var(--amber)}
+  #item-slot .v{font-size:16px;font-weight:700;margin-top:4px;min-height:40px;line-height:1.25}
+  #item-slot.full{border-color:var(--signal);box-shadow:0 0 18px rgba(0,230,118,.35)}
+  #banner{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  #banner .big{font-size:110px;font-weight:700;letter-spacing:.02em;line-height:1;
+    color:var(--paper);text-shadow:0 6px 0 rgba(0,0,0,.45),0 0 42px rgba(255,179,64,.45)}
+  #banner .sub{font-size:19px;color:var(--amber);letter-spacing:.3em;margin-top:10px}
+  #toast{top:96px;left:50%;transform:translateX(-50%);font-size:17px;font-weight:700;
+    letter-spacing:.14em;color:var(--teal);opacity:0;transition:opacity .25s}
+  .overlay{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 38%,rgba(10,14,12,.18),rgba(10,14,12,.82) 78%)}
+  .card{max-width:680px;width:min(92vw,680px);padding:34px 40px;background:var(--panel);
+    border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(6px)}
+  .eyebrow{font-size:12px;letter-spacing:.42em;color:var(--signal)}
+  h1{margin:8px 0 4px;font-size:64px;line-height:.95;letter-spacing:.01em}
+  h1 span{color:var(--lava)}
+  .tag{color:var(--amber);font-size:16px;margin:0 0 18px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 34px;font-size:14px;line-height:1.75}
+  .cols b{color:var(--teal);font-weight:700}
+  .items-line{margin-top:14px;font-size:13.5px;line-height:1.7;opacity:.92}
+  button{pointer-events:auto;cursor:pointer;margin-top:22px;padding:14px 34px;border:0;border-radius:10px;
+    background:var(--signal);color:#04140a;font:inherit;font-size:18px;font-weight:700;letter-spacing:.14em}
+  button:hover{background:var(--amber)}
+  #results{display:none}
+  #results table{width:100%;border-collapse:collapse;font-size:16px;margin-top:10px}
+  #results td,#results th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+  #results tr.me td{color:var(--signal);font-weight:700}
+  #pause{display:none}
+  .hidden{display:none!important}
+  #vignette{position:fixed;inset:0;z-index:3;pointer-events:none;
+    background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.5) 100%)}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Kawah Kart 3D kart racing game"></canvas>
+<div id="vignette"></div>
+
+<div class="hud" id="hud-tl">
+  <div class="lap">LAP <b id="lap-now">1</b>/3</div>
+  <div class="time" id="race-time">0:00.0</div>
+  <div class="best" id="best-lap">BEST —</div>
+</div>
+<div class="hud" id="hud-tr">
+  <div class="pos"><span id="pos-now">8</span><small>/8</small></div>
+  <div class="gap" id="pos-gap">ON THE GRID</div>
+</div>
+<div class="hud" id="hud-speed">
+  <div class="n" id="speed-n">0</div><div class="u">KM/H</div>
+  <div class="bar"><i id="speed-bar"></i></div>
+</div>
+<div class="hud" id="hud-item">
+  <canvas id="minimap" width="168" height="168"></canvas>
+  <div id="item-slot"><div class="k">ITEM · SPACE</div><div class="v" id="item-name">— empty —</div></div>
+</div>
+<div class="hud" id="toast"></div>
+<div class="hud" id="banner"><div class="big" id="banner-big"></div><div class="sub" id="banner-sub"></div></div>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <div class="eyebrow">PASAR MALAM · KAWAH CIRCUIT · 3 LAPS · 8 KARTS</div>
+    <h1>KAWAH <span>KART</span></h1>
+    <p class="tag">A volcanic night-market grand prix. Lanterns lit, lava warm, sambal hotter.</p>
+    <div class="cols">
+      <div><b>W / ↑</b> accelerate</div><div><b>S / ↓</b> brake · reverse</div>
+      <div><b>A D / ← →</b> steer</div><div><b>Mouse</b> steer · click = item</div>
+      <div><b>SHIFT</b> drift (release = boost)</div><div><b>SPACE / E</b> use item</div>
+      <div><b>P / ESC</b> pause</div><div><b>R</b> restart race</div>
+    </div>
+    <p class="items-line">Drive through a glowing <b style="color:var(--amber)">item crate</b> to draw
+      <b>Sambal Boost</b>, <b>Tempurung Shield</b> or a <b>Tumpahan Oli</b> slick.
+      Hit the chevron pads, drift the hairpins, and cross the line first.</p>
+    <button id="start-btn">START ENGINE</button>
+  </div>
+</div>
+
+<div class="overlay" id="pause">
+  <div class="card" style="text-align:center">
+    <div class="eyebrow">PIT LANE</div><h1 style="font-size:44px">PAUSED</h1>
+    <p class="tag">P / ESC to resume · R to restart</p>
+    <button id="resume-btn">RESUME</button>
+  </div>
+</div>
+
+<div class="overlay" id="results">
+  <div class="card">
+    <div class="eyebrow">KAWAH CIRCUIT · FINAL STANDINGS</div>
+    <h1 style="font-size:46px" id="results-title">FINISH</h1>
+    <table><thead><tr><th>#</th><th>DRIVER</th><th>TIME / GAP</th></tr></thead>
+    <tbody id="results-body"></tbody></table>
+    <button id="again-btn">RACE AGAIN (R)</button>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three.min.js"}}
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
